@@ -1,0 +1,16 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Seq Scan",
+      "Relation Name": "orders",
+      "Filter": "((customer_id = 42) AND (status = 'PAID'))",
+      "Actual Rows": 85,
+      "Rows Removed by Filter": 99915,
+      "Actual Loops": 1,
+      "Total Cost": 2810.50,
+      "Actual Total Time": 148.62
+    },
+    "Planning Time": 0.45,
+    "Execution Time": 152.34
+  }
+]

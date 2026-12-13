@@ -1,0 +1,48 @@
+name: CI Build, Test & Query Gate
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-gate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Build and run JUnit 5 tests
+        run: mvn -B test package
+
+      - name: CI Gate - Verify unindexed full-scan query FAILS gate (exit 2)
+        run: |
+          set +e
+          java -jar target/sql-nosql-query-profiler-1.0.0.jar check \
+            --engine postgres \
+            --query "SELECT id, total_amount FROM orders WHERE customer_id = 42 AND status = 'PAID' ORDER BY created_at DESC LIMIT 20" \
+            --plan-file samples/pg_seq_scan.json \
+            --max-time-ms 100
+          EXIT_CODE=$?
+          set -e
+          echo "Unindexed query gate exit code: $EXIT_CODE"
+          if [ "$EXIT_CODE" -ne 2 ]; then
+            echo "Expected CI gate to fail with exit code 2 on full scan!"
+            exit 1
+          fi
+
+      - name: CI Gate - Verify indexed query PASSES gate (exit 0)
+        run: |
+          java -jar target/sql-nosql-query-profiler-1.0.0.jar check \
+            --engine postgres \
+            --query "SELECT id, total_amount FROM orders WHERE customer_id = 42 AND status = 'PAID' ORDER BY created_at DESC LIMIT 20" \
+            --plan-file samples/pg_index_scan.json \
+            --max-time-ms 100

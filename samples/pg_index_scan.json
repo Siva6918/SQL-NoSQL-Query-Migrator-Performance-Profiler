@@ -1,0 +1,16 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Index Scan",
+      "Relation Name": "orders",
+      "Index Name": "idx_orders_customer_id_status_created_at",
+      "Actual Rows": 20,
+      "Rows Removed by Filter": 0,
+      "Actual Loops": 1,
+      "Total Cost": 12.40,
+      "Actual Total Time": 0.42
+    },
+    "Planning Time": 0.18,
+    "Execution Time": 0.65
+  }
+]

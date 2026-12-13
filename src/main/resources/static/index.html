@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQL/NoSQL Query Migrator &amp; Performance Profiler</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <span class="logo">QP</span>
+        <div>
+            <h1>SQL / NoSQL Query Migrator &amp; Performance Profiler</h1>
+            <p class="subtitle">Parameterize ad-hoc queries, inspect execution plans, detect anti-patterns &amp; generate safe indexes</p>
+        </div>
+    </div>
+    <div class="status-pills">
+        <span class="pill pill-safe">Read-Only Guard Active</span>
+        <span id="demoPill" class="pill pill-info">Demo Mode</span>
+    </div>
+</header>
+
+<main class="container">
+    <section class="panel input-panel">
+        <div class="controls-row">
+            <div class="field">
+                <label for="engineSelect">Database Engine</label>
+                <select id="engineSelect">
+                    <option value="POSTGRES">PostgreSQL</option>
+                    <option value="MYSQL">MySQL</option>
+                    <option value="MONGODB">MongoDB (Aggregation Pipeline)</option>
+                </select>
+            </div>
+            <div class="field grow">
+                <label for="sampleSelect">Load Sample Query &amp; Plan Fixture</label>
+                <select id="sampleSelect">
+                    <option value="">-- Select a sample scenario --</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="field">
+            <label for="queryInput">SQL Query or MongoDB Aggregation Pipeline (JSON)</label>
+            <textarea id="queryInput" rows="6" spellcheck="false"
+                      placeholder="SELECT id, customer_id, total_amount FROM orders WHERE customer_id = 42 AND status = 'PAID' ORDER BY created_at DESC LIMIT 20"></textarea>
+        </div>
+
+        <details class="advanced-drawer">
+            <summary>Execution Plan JSON Fixture or Live Read-Only Connection (Optional)</summary>
+            <div class="drawer-grid">
+                <div class="field">
+                    <label for="planInput">EXPLAIN JSON Fixture (offline profiling)</label>
+                    <textarea id="planInput" rows="5" spellcheck="false"
+                              placeholder="Paste PostgreSQL EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON), MySQL EXPLAIN FORMAT=JSON, or MongoDB explain('executionStats') JSON..."></textarea>
+                </div>
+                <div class="live-fields">
+                    <div class="field">
+                        <label for="uriInput">Live JDBC / MongoDB URI (credentials masked in logs)</label>
+                        <input id="uriInput" type="text" placeholder="jdbc:postgresql://localhost:5432/queryprofiler">
+                    </div>
+                    <div class="controls-row">
+                        <div class="field grow">
+                            <label for="userInput">User (JDBC)</label>
+                            <input id="userInput" type="text" placeholder="profiler">
+                        </div>
+                        <div class="field grow">
+                            <label for="passwordInput">Password (JDBC)</label>
+                            <input id="passwordInput" type="password" placeholder="••••••••">
+                        </div>
+                    </div>
+                    <div class="controls-row">
+                        <div class="field grow">
+                            <label for="dbInput">MongoDB Database</label>
+                            <input id="dbInput" type="text" placeholder="queryprofiler">
+                        </div>
+                        <div class="field grow">
+                            <label for="collectionInput">MongoDB Collection</label>
+                            <input id="collectionInput" type="text" placeholder="transactions">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <div class="actions">
+            <button id="analyzeBtn" class="btn btn-primary">Analyze &amp; Profile</button>
+            <button id="paramBtn" class="btn btn-secondary">Parameterize Only</button>
+            <span id="errorBanner" class="error-text hidden"></span>
+        </div>
+    </section>
+
+    <section id="resultsSection" class="results hidden">
+        <div class="gate-bar" id="gateBar">
+            <span id="safetyBadge" class="badge"></span>
+            <span id="gateBadge" class="badge"></span>
+            <span id="safetyMsg" class="gate-msg"></span>
+        </div>
+
+        <div class="grid-2">
+            <article class="panel">
+                <h2>Parameterized Template &amp; Migration</h2>
+                <div class="meta-row">
+                    <span>Template Hash:</span>
+                    <code id="templateHash" class="hash-code"></code>
+                </div>
+                <label class="sub-label">Positional Template (<code>?</code>)</label>
+                <pre id="positionalSql" class="code-box"></pre>
+                <label class="sub-label">Named Template (<code>:pN</code>)</label>
+                <pre id="namedSql" class="code-box"></pre>
+                <label class="sub-label">Extracted Parameter Bindings</label>
+                <table class="data-table">
+                    <thead>
+                    <tr><th>#</th><th>Name</th><th>Type</th><th>Original Value</th></tr>
+                    </thead>
+                    <tbody id="bindingsBody"></tbody>
+                </table>
+            </article>
+
+            <article class="panel">
+                <h2>Execution Plan Summary</h2>
+                <div id="planEmpty" class="muted">No execution plan provided. Select a sample or supply an EXPLAIN JSON / live URI.</div>
+                <div id="planContent" class="hidden">
+                    <div class="kpi-grid">
+                        <div class="kpi"><span class="kpi-label">Exec Time</span><strong id="kpiTime">-</strong></div>
+                        <div class="kpi"><span class="kpi-label">Examined</span><strong id="kpiExamined">-</strong></div>
+                        <div class="kpi"><span class="kpi-label">Returned</span><strong id="kpiReturned">-</strong></div>
+                        <div class="kpi"><span class="kpi-label">Ratio</span><strong id="kpiRatio">-</strong></div>
+                    </div>
+                    <table class="data-table">
+                        <thead>
+                        <tr><th>Node</th><th>Target</th><th>Index</th><th>Examined</th><th>Full Scan</th></tr>
+                        </thead>
+                        <tbody id="scanNodesBody"></tbody>
+                    </table>
+                </div>
+            </article>
+        </div>
+
+        <div class="grid-2">
+            <article class="panel">
+                <h2>Anti-Pattern Findings</h2>
+                <div id="antiPatternsList" class="cards-list"></div>
+            </article>
+
+            <article class="panel">
+                <h2>Recommended Index DDL (Manual / Opt-In Only)</h2>
+                <div id="recommendationsList" class="cards-list"></div>
+            </article>
+        </div>
+    </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>
