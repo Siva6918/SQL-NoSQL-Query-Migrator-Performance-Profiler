@@ -21,7 +21,7 @@ jobs:
           cache: maven
 
       - name: Build and run JUnit 5 tests
-        run: mvn -B test package
+        run: mvn -B -U -Dhttp.keepAlive=false -Dmaven.wagon.http.pool=false test package
 
       - name: CI Gate - Verify unindexed full-scan query FAILS gate (exit 2)
         run: |
